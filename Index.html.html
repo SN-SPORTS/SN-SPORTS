@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title> Join SN-SPORTS </title>
+
+<!-- Firebase compat -->
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --bg:#05060a; --muted:#94a3b8;
+    --neon1:#00ff9d; --neon2:#00b3ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#03040a,#080812);color:#e6eef3;min-height:100vh}
+  .container{max-width:1100px;margin:24px auto;padding:18px}
+  header{display:flex;align-items:center;gap:14px}
+  .brand{font-weight:800;font-size:20px;background:linear-gradient(90deg,var(--neon1),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .tag{color:var(--muted);font-size:13px}
+  .auth-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  button{cursor:pointer;border:0;padding:8px 12px;border-radius:10px}
+  .btn-primary{background:linear-gradient(90deg,var(--neon1),var(--neon2));color:#021;font-weight:700}
+  .btn-muted{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.03);padding:8px 10px}
+  .btn-danger{background:#ff5461;color:white}
+  nav{display:flex;gap:10px;margin-top:16px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.02);align-items:center}
+  nav button{background:transparent;color:var(--muted);font-weight:700;padding:8px 10px;border-radius:8px}
+  nav button.active{color:white;box-shadow:inset 0 -3px 0 var(--neon2)}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,0.6);margin-top:14px}
+  .small{font-size:13px;color:var(--muted)}
+  .input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#e6eef3;margin-top:8px}
+  .flex{display:flex;gap:12px}
+  .col{flex:1}
+  .footer{margin-top:20px;text-align:center;color:var(--muted);font-size:13px}
+  .tour-card{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);background:linear-gradient(90deg, rgba(0,179,255,0.02), rgba(0,255,157,0.01))}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:8px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.02);font-size:14px}
+  .muted-pill{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.02);color:var(--muted)}
+  /* Chat modal */
+  .chat-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:90%;max-width:720px;background:#07101a;padding:12px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.8);z-index:9999}
+  .chat-header{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .chat-body{max-height:380px;overflow:auto;padding:12px 6px}
+  .chat-msg{margin-bottom:10px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+  .chat-msg.admin{background:linear-gradient(90deg,var(--neon1),var(--neon2));color:#002; font-weight:700}
+  .chat-footer{display:flex;gap:8px;margin-top:8px}
+  @media (max-width:720px){ .chat-modal{width:96%} .flex{flex-direction:column} nav{flex-wrap:wrap} }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand">SN-SPORTS</div>
+        <div class="tag">Tournament platform</div>
+      </div>
+
+      <div class="auth-right">
+        <div style="display:flex;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:10px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="margin-right:8px"><circle cx="12" cy="12" r="9" fill="#FBBF24"/><path d="M8 12a4 4 0 014-4v8a4 4 0 01-4-4z" fill="#D97706" opacity="0.5"/></svg>
+          <div style="text-align:left">
+            <div class="small" style="color:#bff0d2">Coins</div>
+            <div id="topCoins" style="font-weight:800">0</div>
+          </div>
+        </div>
+
+        <div id="signedOut" style="display:flex;gap:8px;margin-left:10px">
+          <button id="showLoginBtn" class="btn-primary">Sign In</button>
+        </div>
+
+        <div id="signedIn" style="display:none;align-items:center;gap:10px;margin-left:10px">
+          <div id="userEmail" class="small"></div>
+          <button id="openAdminBtn" class="btn btn-muted" style="display:none">Admin Panel</button>
+          <button id="signOutBtn" class="btn btn-danger">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- AUTH -->
+    <div id="authCard" class="card">
+      <div id="loginView">
+        <h2 style="margin:0 0 8px 0">Sign In</h2>
+        <div id="loginError" class="small" style="color:#ff8b8b"></div>
+        <input id="loginEmail" class="input" placeholder="Email">
+        <input id="loginPass" class="input" placeholder="Password" type="password">
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+          <button id="loginBtn" class="btn-primary">Login</button>
+          <button id="goSignup" class="btn btn-muted">Create account</button>
+        </div>
+      </div>
+
+      <div id="signupView" style="display:none">
+        <h2 style="margin:0 0 8px 0">Create Account</h2>
+        <div id="signupError" class="small" style="color:#ff8b8b"></div>
+        <input id="signupEmail" class="input" placeholder="Email">
+        <input id="signupPass" class="input" placeholder="Password (6+ chars)" type="password">
+        <input id="signupUser" class="input" placeholder="Display name">
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+          <button id="signupBtn" class="btn-primary">Create</button>
+          <button id="goLogin" class="btn btn-muted">Back to login</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NAV -->
+    <nav id="appNav" style="display:none">
+      <button data-tab="home" class="active">Home</button>
+      <button data-tab="tournaments">Tournaments</button>
+      <button data-tab="wallet">Wallet</button>
+      <button data-tab="contact">Contact</button>
+      <div style="margin-left:auto" id="adminBadge"></div>
+    </nav>
+
+    <!-- APP -->
+    <main id="appMain" style="display:none">
+      <section id="home" class="card">
+        <h1 style="margin:0">Play and Win Big Rewards</h1>
+        <div class="small" style="margin-top:8px;color:var(--muted)">We support PUBG and Free Fire</div>
+      </section>
+
+      <section id="tournaments" class="card" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 style="margin:0">Tournaments</h3>
+          <div id="adminControls" style="display:none">
+            <button id="openAdd" class="btn-primary">Add Tournament</button>
+          </div>
+        </div>
+
+        <div id="tournamentList" style="margin-top:12px">
+          <div class="small" style="color:var(--muted)">No tournaments yet — admin will add matches here.</div>
+        </div>
+
+        <div id="addForm" class="card" style="margin-top:12px;display:none">
+          <h4 style="margin:0">Create Tournament</h4>
+          <input id="t_name" class="input" placeholder="Name (e.g. Free Fire Cup)">
+          <input id="t_fee" class="input" placeholder="Entry fee (coins)" type="number">
+          <input id="t_datetime" class="input" placeholder="YYYY-MM-DDTHH:MM (e.g. 2025-08-12T20:30)">
+          <input id="t_slots" class="input" placeholder="Max slots" type="number">
+          <div style="margin-top:8px">
+            <button id="createT" class="btn-primary">Create</button>
+            <button id="cancelT" class="btn btn-muted">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="wallet" class="card" style="display:none">
+        <h3 style="margin:0">Your Wallet</h3>
+        <div style="margin-top:8px" class="small">Coins: <strong id="walletCoins">0</strong></div>
+
+        <div style="margin-top:12px">
+          <h4 style="margin:0">Deposit (Easypaisa)</h4>
+          <div class="small" style="margin-top:6px">Send money to: <b>03160176487</b></div>
+          <input id="dep_tx" class="input" placeholder="Transaction ID">
+          <input id="dep_name" class="input" placeholder="Sender name">
+          <input id="dep_coins" class="input" placeholder="Coins to request" type="number">
+          <button id="submitDep" class="btn-primary" style="margin-top:8px">Submit deposit request</button>
+        </div>
+
+       <div style="margin-top:12px">
+  <h4 style="margin:0">Withdraw</h4>
+  <select id="wd_method" class="input" style="color: #e6eef3;">
+    <option value="" style="color: black;">Select Payment Method</option>
+    <option value="Easypaisa" style="color: black;">Easypaisa</option>
+    <option value="JazzCash" style="color: black;">JazzCash</option>
+  </select>
+  <input id="wd_mobile" class="input" placeholder="03XXXXXXXXX">
+  <input id="wd_amount" class="input" placeholder="Coins to withdraw" type="number">
+  <button id="submitWd" class="btn-primary" style="margin-top:8px">Request withdraw</button>
+</div>
+        <div id="myTx" style="margin-top:12px"></div>
+      </section>
+
+      <section id="contact" class="card" style="display:none">
+        <h3 style="margin:0">Contact</h3>
+        <div class="small" style="margin-top:6px">WhatsApp: <a href="https://wa.me/03026680034" target="_blank">03026680034</a></div>
+        <div class="small">Email: <a href="mailto:shahzaibffyt192@gmail.com">shahzaibffyt192@gmail.com</a></div>
+      </section>
+
+      <section id="adminPanel" class="card" style="display:none;margin-top:12px">
+        <h3 style="margin:0">Admin Panel</h3>
+        <div style="margin-top:10px" class="card">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div class="search" style="flex:1;display:flex;gap:8px">
+              <input id="searchEmail" class="input" placeholder="Search user by email">
+              <button id="searchBtn" class="btn-primary">Search</button>
+            </div>
+            <div style="margin-left:auto;display:flex;gap:8px">
+              <button id="refreshAdmin" class="btn btn-muted">Refresh</button>
+              <button id="adminLogout" class="btn btn-danger">Logout Admin</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1;min-width:280px">
+              <h4 style="margin:0">Pending Deposits</h4>
+              <div id="pendingDeposits" style="margin-top:8px"></div>
+            </div>
+
+            <div style="flex:1;min-width:300px">
+              <h4 style="margin:0">Pending Withdraws</h4>
+              <div id="pendingWithdraws" style="margin-top:8px"></div>
+            </div>
+
+            <div style="flex:1;min-width:300px">
+              <h4 style="margin:0">Manage User</h4>
+              <div id="foundUser" style="margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <h4 style="margin:0">Tournaments (Create / Delete / View participants & Chat)</h4>
+            <div id="adminTournaments" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="footer">© 2025 SN-SPORTS. All rights reserved.</div>
+  </div>
+
+<!-- Jivo Chat -->
+<script src="https://code.jivosite.com/widget/SlkfeyN446" async></script>
+
+<script>
+/* ================== CONFIG ================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyB1codJlPyuSUpw0Pj1B2NyPOBo58uCm5k",
+  authDomain: "sn-esports-a448d.firebaseapp.com",
+  projectId: "sn-esports-a448d",
+  storageBucket: "sn-esports-a448d.appspot.com",
+  messagingSenderId: "54551382597",
+  appId: "1:54551382597:web:04a73fb28308f1068f712c"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* ---------- set admin UID (update if different) ---------- */
+let ADMIN_UID = "mVpWse96XqTsLRGROLoUABCYEUc2";
+
+/* ========== DOM refs ========== */
+const showLoginBtn = document.getElementById('showLoginBtn');
+const goSignup = document.getElementById('goSignup'), goLogin = document.getElementById('goLogin');
+const loginView = document.getElementById('loginView'), signupView = document.getElementById('signupView');
+const loginEmail = document.getElementById('loginEmail'), loginPass = document.getElementById('loginPass'), loginBtn = document.getElementById('loginBtn');
+const signupEmail = document.getElementById('signupEmail'), signupPass = document.getElementById('signupPass'), signupUser = document.getElementById('signupUser'), signupBtn = document.getElementById('signupBtn');
+const loginError = document.getElementById('loginError'), signupError = document.getElementById('signupError');
+
+const signedOut = document.getElementById('signedOut'), signedIn = document.getElementById('signedIn');
+const userEmail = document.getElementById('userEmail'), signOutBtn = document.getElementById('signOutBtn'), openAdminBtn = document.getElementById('openAdminBtn');
+const appNav = document.getElementById('appNav'), appMain = document.getElementById('appMain');
+
+const navButtons = document.querySelectorAll('nav button');
+const tabs = { home: document.getElementById('home'), tournaments: document.getElementById('tournaments'), wallet: document.getElementById('wallet'), contact: document.getElementById('contact') };
+
+const tournamentList = document.getElementById('tournamentList');
+const openAdd = document.getElementById('openAdd'), addForm = document.getElementById('addForm');
+const t_name = document.getElementById('t_name'), t_fee = document.getElementById('t_fee'), t_datetime = document.getElementById('t_datetime'), t_slots = document.getElementById('t_slots');
+const createT = document.getElementById('createT'), cancelT = document.getElementById('cancelT');
+
+const topCoins = document.getElementById('topCoins'), walletCoins = document.getElementById('walletCoins');
+const dep_tx = document.getElementById('dep_tx'), dep_name = document.getElementById('dep_name'), dep_coins = document.getElementById('dep_coins'), submitDep = document.getElementById('submitDep');
+const wd_method = document.getElementById('wd_method'), wd_mobile = document.getElementById('wd_mobile'), wd_amount = document.getElementById('wd_amount'), submitWd = document.getElementById('submitWd');
+const myTx = document.getElementById('myTx');
+
+const adminPanel = document.getElementById('adminPanel'), adminBadge = document.getElementById('adminBadge');
+const adminControls = document.getElementById('adminControls');
+const openAdmin = document.getElementById('openAdminBtn');
+
+const pendingDeposits = document.getElementById('pendingDeposits'), pendingWithdraws = document.getElementById('pendingWithdraws');
+const searchEmail = document.getElementById('searchEmail'), searchBtn = document.getElementById('searchBtn'), foundUser = document.getElementById('foundUser');
+const refreshAdmin = document.getElementById('refreshAdmin'), adminLogout = document.getElementById('adminLogout');
+const adminTournaments = document.getElementById('adminTournaments');
+
+let currentUser = null;
+let unsubTournaments = null;
+
+/* ================== Helpers ================== */
+function show(el){ if(!el) return; el.style.display = ''; }
+function hide(el){ if(!el) return; el.style.display = 'none'; }
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"]/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function formatDate(ts){ if(!ts) return 'N/A'; try{ return ts.toDate().toLocaleString(); }catch(e){ return new Date(ts).toString(); } }
+
+/* ================== AUTH UI & HANDLERS ================== */
+showLoginBtn.addEventListener('click', ()=> { show(document.getElementById('authCard')); hide(signupView); show(loginView); });
+goSignup.addEventListener('click', ()=> { hide(loginView); show(signupView); });
+goLogin.addEventListener('click', ()=> { show(loginView); hide(signupView); });
+
+signupBtn.addEventListener('click', async ()=>{
+  signupError.textContent = '';
+  const email = signupEmail.value.trim(), pass = signupPass.value.trim(), username = signupUser.value.trim() || (email? email.split('@')[0]:'user');
+  if(!email || pass.length < 6) return signupError.textContent = 'Enter valid email & password (6+ chars).';
+  try{
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection('users').doc(cred.user.uid).set({ email, username, coins:0, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  } catch(e){ signupError.textContent = e.message; console.error(e); }
+});
+
+loginBtn.addEventListener('click', async ()=> {
+  loginError.textContent = '';
+  const email = loginEmail.value.trim(), pass = loginPass.value.trim();
+  if(!email || !pass) return loginError.textContent = 'Enter email & password.';
+  try{ await auth.signInWithEmailAndPassword(email, pass); } catch(e){ loginError.textContent = e.message; console.error(e); }
+});
+
+signOutBtn.addEventListener('click', ()=> auth.signOut());
+
+/* ================== AUTH STATE ================== */
+auth.onAuthStateChanged(async user => {
+  currentUser = user;
+  if(user){
+    hide(document.getElementById('authCard'));
+    hide(signedOut);
+    show(signedIn);
+    userEmail.textContent = user.email || user.uid;
+    show(appNav); show(appMain);
+
+    // admin UI
+    if(user.uid === ADMIN_UID){
+      show(openAdminBtn); show(adminControls); show(adminPanel);
+      adminBadge.innerHTML = '<div class="muted-pill">ADMIN</div>';
+      loadAdminPanel();
+    } else {
+      hide(openAdminBtn); hide(adminControls); hide(adminPanel); adminBadge.innerHTML = '';
+    }
+
+    // ensure user doc & coins listener
+    const uref = db.collection('users').doc(user.uid);
+    const ud = await uref.get();
+    if(!ud.exists) await uref.set({ email:user.email||'', username:user.email?user.email.split('@')[0]:user.uid, coins:0, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+
+    uref.onSnapshot(snap => {
+      const coins = snap.exists ? (snap.data().coins || 0) : 0;
+      topCoins.textContent = coins;
+      walletCoins.textContent = coins;
+      setJivoContactInfoIfLoaded({ username: snap.data().username || user.email, email: snap.data().email || user.email, coins });
+    });
+
+    loadTournaments();
+    loadMyTransactions();
+  } else {
+    show(document.getElementById('authCard'));
+    show(signedOut);
+    hide(signedIn);
+    hide(appNav); hide(appMain);
+    topCoins.textContent = '0'; walletCoins.textContent = '0';
+    if(unsubTournaments){ unsubTournaments(); unsubTournaments = null; }
+  }
+});
+
+/* ================== NAV switching ================== */
+navButtons.forEach(btn => btn.addEventListener('click', ()=>{
+  navButtons.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const t = btn.dataset.tab;
+  Object.values(tabs).forEach(x => x.style.display = 'none');
+  tabs[t].style.display = '';
+  if(t === 'tournaments') loadTournaments();
+  if(t === 'wallet') loadMyTransactions();
+}));
+
+openAdminBtn.addEventListener('click', ()=> {
+  window.scrollTo({ top: document.getElementById('adminPanel').offsetTop - 60, behavior: 'smooth' });
+});
+
+/* ================== TOURNAMENTS ================== */
+function renderTournament(doc){
+  const d = doc.data(); const id = doc.id;
+  const joined = d.joinedUsers || []; const slotsLeft = (d.maxSlots || 0) - joined.length;
+  const dateStr = formatDate(d.dateTime);
+  const joinedByUser = currentUser ? joined.includes(currentUser.uid) : false;
+  return `
+  <div class="tour-card" id="tour_${id}">
+    <div style="text-align:left">
+      <div style="font-weight:800">${escapeHtml(d.name)}</div>
+      <div class="small">${d.entryFee} coins · ${slotsLeft}/${d.maxSlots} slots · ${dateStr}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+      <div>
+        <button class="btn-primary joinBtn" data-id="${id}" ${slotsLeft<=0?'disabled':''}>Join</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        ${joinedByUser? `<button class="btn btn-muted viewChat" data-id="${id}">View Match Chat</button>` : ''}
+        ${currentUser && currentUser.uid === ADMIN_UID ? `<button class="btn btn-muted adminView" data-id="${id}">Admin View</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function loadTournaments(){
+  tournamentList.innerHTML = '<div class="small" style="color:var(--muted)">Loading tournaments...</div>';
+  if(unsubTournaments) unsubTournaments();
+  unsubTournaments = db.collection('tournaments').orderBy('dateTime','asc').onSnapshot(snap=>{
+    if(snap.empty){ tournamentList.innerHTML = '<div class="small" style="color:var(--muted)">No tournaments yet — admin will add matches here.</div>'; return; }
+    let out = '';
+    snap.forEach(doc => out += renderTournament(doc));
+    tournamentList.innerHTML = out;
+    // attach handlers
+    document.querySelectorAll('.joinBtn').forEach(b => b.addEventListener('click', async e => {
+      const id = e.target.dataset.id; await joinTournament(id);
+    }));
+    document.querySelectorAll('.adminView').forEach(b => b.addEventListener('click', async e => {
+      const id = e.target.dataset.id; openChatModal(id, true);
+    }));
+    document.querySelectorAll('.viewChat').forEach(b => b.addEventListener('click', async e => {
+      const id = e.target.dataset.id; openChatModal(id, false);
+    }));
+  }, err => { console.error(err); tournamentList.innerHTML = '<div class="small" style="color:#ff8b8b">Error loading tournaments</div>'; });
+}
+
+/* Admin create */
+openAdd.addEventListener('click', ()=> { addForm.style.display = addForm.style.display === 'none' ? '' : 'none'; });
+cancelT.addEventListener('click', ()=> addForm.style.display = 'none');
+createT.addEventListener('click', async ()=>{
+  if(!currentUser || currentUser.uid !== ADMIN_UID) return alert('Admin only');
+  const name = t_name.value.trim(); const fee = parseInt(t_fee.value) || 0; const dt = t_datetime.value.trim(); const slots = parseInt(t_slots.value) || 0;
+  if(!name || !dt || !slots) return alert('Fill required fields');
+  // parse expects ISO-like "YYYY-MM-DDTHH:MM"
+  const parsed = new Date(dt);
+  if(isNaN(parsed)) return alert('Invalid date format — use YYYY-MM-DDTHH:MM');
+  await db.collection('tournaments').add({ name, entryFee: fee, dateTime: firebase.firestore.Timestamp.fromDate(parsed), maxSlots: slots, joinedUsers: [] });
+  t_name.value=''; t_fee.value=''; t_datetime.value=''; t_slots.value='';
+  addForm.style.display = 'none';
+});
+
+/* Join transaction */
+async function joinTournament(tid){
+  if(!currentUser) return alert('Please sign in');
+  const userRef = db.collection('users').doc(currentUser.uid);
+  const tourRef = db.collection('tournaments').doc(tid);
+  try{
+    await db.runTransaction(async tx=>{
+      const uDoc = await tx.get(userRef); const tDoc = await tx.get(tourRef);
+      if(!tDoc.exists) throw 'Tournament removed';
+      const tData = tDoc.data(), joined = tData.joinedUsers || [];
+      if(joined.includes(currentUser.uid)) throw 'Already joined';
+      if((tData.maxSlots||0) <= joined.length) throw 'Tournament full';
+      const userCoins = uDoc.exists ? (uDoc.data().coins || 0) : 0;
+      if(userCoins < tData.entryFee) throw 'Not enough coins';
+      tx.update(userRef, { coins: userCoins - tData.entryFee });
+      tx.update(tourRef, { joinedUsers: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) });
+      tx.set(db.collection('joins').doc(), { userId: currentUser.uid, tournamentId: tid, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    alert('Joined — coins deducted.');
+  } catch(e){ alert('Could not join: ' + e); console.error(e); }
+}
+
+/* ================== Transactions ================== */
+submitDep.addEventListener('click', async ()=>{
+  if(!currentUser) return alert('Sign in');
+  const txid = dep_tx.value.trim(), sender = dep_name.value.trim(), coins = parseInt(dep_coins.value)||0;
+  if(!txid || !sender || coins<=0) return alert('Fill deposit details');
+  await db.collection('transactions').add({ type:'deposit', method:'Easypaisa', transactionId: txid, senderName: sender, coins, userId: currentUser.uid, status:'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  dep_tx.value=''; dep_name.value=''; dep_coins.value='';
+  alert('Deposit request submitted.');
+});
+
+submitWd.addEventListener('click', async ()=>{
+  if(!currentUser) return alert('Sign in');
+  const method = wd_method.value, mobile = wd_mobile.value.trim(), amt = parseInt(wd_amount.value)||0;
+  if(!method || !mobile || amt<=0) return alert('Fill withdraw details');
+  const ud = await db.collection('users').doc(currentUser.uid).get();
+  const balance = ud.exists ? (ud.data().coins||0) : 0;
+  if(amt > balance) return alert('Insufficient coins');
+  await db.collection('transactions').add({ type:'withdraw', method, mobile, coins: amt, userId: currentUser.uid, status:'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  wd_method.value=''; wd_mobile.value=''; wd_amount.value='';
+  alert('Withdraw request submitted.');
+});
+
+function loadMyTransactions(){
+  if(!currentUser) return myTx.innerHTML = '<div class="small">Sign in to view</div>';
+  db.collection('transactions').where('userId','==',currentUser.uid).orderBy('createdAt','desc').limit(10).onSnapshot(snap=>{
+    if(snap.empty) { myTx.innerHTML = '<div class="small">No transactions</div>'; return; }
+    let out = '';
+    snap.forEach(doc => { const d = doc.data(); out += `<div class="card" style="margin-bottom:8px"><div><strong>${d.type}</strong> — ${d.coins||0} coins</div><div class="small">Status: ${d.status}</div></div>`; });
+    myTx.innerHTML = out;
+  });
+}
+
+/* ================== ADMIN panel ================== */
+function loadAdminPanel(){
+  loadAdminPending();
+  loadAdminTournaments();
+  foundUser.innerHTML = '<div class="small">Search a user by email to manage coins</div>';
+}
+
+function loadAdminPending(){
+  db.collection('transactions').where('type','==','deposit').where('status','==','pending').onSnapshot(snap=>{
+    if(snap.empty){ pendingDeposits.innerHTML = '<div class="small">No pending deposits</div>'; return; }
+    let out = '';
+    snap.forEach(doc => {
+      const d = doc.data();
+      out += `<div class="card" style="margin-bottom:8px"><div><strong>${escapeHtml(d.senderName)}</strong> — ${d.coins} coins (TX: ${escapeHtml(d.transactionId)})</div><div class="small">User: ${escapeHtml(d.userId)}</div><div style="margin-top:8px"><button class="btn-primary approveDep" data-id="${doc.id}" data-coins="${d.coins}">Approve</button> <button class="btn btn-muted rejectDep" data-id="${doc.id}">Reject</button></div></div>`;
+    });
+    pendingDeposits.innerHTML = out;
+    document.querySelectorAll('.approveDep').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id; const coins = parseInt(e.target.dataset.coins) || 0;
+      const txRef = db.collection('transactions').doc(id); const txDoc = await txRef.get(); if(!txDoc.exists) return alert('Tx not found');
+      const uid = txDoc.data().userId;
+      await db.runTransaction(async t => {
+        const uRef = db.collection('users').doc(uid); const uDoc = await t.get(uRef); const cur = uDoc.exists ? (uDoc.data().coins||0) : 0;
+        t.update(uRef, { coins: cur + coins });
+        t.update(txRef, { status:'approved', processedBy: currentUser.uid, processedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      });
+      alert('Deposit approved.');
+    }));
+    document.querySelectorAll('.rejectDep').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id; await db.collection('transactions').doc(id).update({ status:'rejected', processedBy: currentUser.uid, processedAt: firebase.firestore.FieldValue.serverTimestamp() }); alert('Rejected');
+    }));
+  });
+
+  db.collection('transactions').where('type','==','withdraw').where('status','==','pending').onSnapshot(snap=>{
+    if(snap.empty){ pendingWithdraws.innerHTML = '<div class="small">No pending withdraws</div>'; return; }
+    let out = '';
+    snap.forEach(doc => {
+      const d = doc.data();
+      out += `<div class="card" style="margin-bottom:8px"><div><strong>${escapeHtml(d.userId)}</strong> — ${d.coins} coins via ${escapeHtml(d.method)}</div><div class="small">Mobile: ${escapeHtml(d.mobile||d.mobileNumber||'')}</div><div style="margin-top:8px"><button class="btn-primary approveWd" data-id="${doc.id}">Mark Paid</button> <button class="btn btn-muted rejectWd" data-id="${doc.id}">Reject</button></div></div>`;
+    });
+    pendingWithdraws.innerHTML = out;
+    document.querySelectorAll('.approveWd').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id; const txRef = db.collection('transactions').doc(id); const txDoc = await txRef.get(); if(!txDoc.exists) return alert('Tx not found');
+      const d = txDoc.data(); const uid = d.userId; const amt = d.coins||0;
+      try{
+        await db.runTransaction(async t => {
+          const uRef = db.collection('users').doc(uid); const uDoc = await t.get(uRef); const cur = uDoc.exists ? (uDoc.data().coins||0) : 0;
+          if(cur < amt) throw 'User has insufficient coins';
+          t.update(uRef, { coins: cur - amt });
+          t.update(txRef, { status:'paid', processedBy: currentUser.uid, processedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        });
+        alert('Marked paid and deducted coins.');
+      }catch(err){ alert('Error: ' + err); }
+    }));
+    document.querySelectorAll('.rejectWd').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id; await db.collection('transactions').doc(id).update({ status:'rejected', processedBy: currentUser.uid, processedAt: firebase.firestore.FieldValue.serverTimestamp() }); alert('Rejected');
+    }));
+  });
+}
+
+function loadAdminTournaments(){
+  db.collection('tournaments').orderBy('dateTime','asc').onSnapshot(snap=>{
+    if(snap.empty){ adminTournaments.innerHTML = '<div class="small">No tournaments</div>'; return; }
+    let out = '<table><tr><th>Name</th><th>Fee</th><th>Slots</th><th>Participants</th><th>Actions</th></tr>';
+    snap.forEach(doc => {
+      const d = doc.data(); const id = doc.id; const joined = d.joinedUsers || [];
+      out += `<tr>
+        <td>${escapeHtml(d.name)}</td>
+        <td>${d.entryFee}</td>
+        <td>${d.maxSlots}</td>
+        <td>${joined.length}</td>
+        <td><button class="btn btn-muted viewParts" data-id="${id}">View</button> <button class="btn btn-danger delTour" data-id="${id}">Delete</button></td>
+      </tr>`;
+    });
+    out += '</table>';
+    adminTournaments.innerHTML = out;
+    document.querySelectorAll('.delTour').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id; if(confirm('Delete tournament?')) await db.collection('tournaments').doc(id).delete();
+    }));
+    document.querySelectorAll('.viewParts').forEach(b => b.addEventListener('click', async e=>{
+      const id = e.target.dataset.id;
+      // admin view directly opens chat modal with admin send enabled
+      openChatModal(id, true);
+    }));
+  });
+}
+
+/* ================== Search user & adjust coins ================== */
+searchBtn.addEventListener('click', async ()=>{
+  const q = (document.getElementById('searchEmail')?.value||'').trim();
+  if(!q) return alert('Enter email to search');
+  const snap = await db.collection('users').where('email','==',q).limit(1).get();
+  if(snap.empty){ foundUser.innerHTML = `<div class="small">User not found</div>`; return; }
+  const doc = snap.docs[0];
+  const d = doc.data();
+  foundUser.innerHTML = `<div><strong>${escapeHtml(d.username||d.email)}</strong> <div class="small">UID: ${doc.id}</div><div class="small">Coins: ${d.coins||0}</div>
+    <div style="margin-top:8px"><input id="coinAdjust" class="input" placeholder="Add/remove coins (e.g. 50 or -20)"><button id="applyCoins" class="btn-primary" style="margin-top:8px">Apply</button></div></div>`;
+  setTimeout(()=>{
+    const applyBtn = document.getElementById('applyCoins');
+    if(!applyBtn) return;
+    applyBtn.addEventListener('click', async ()=>{
+      const val = parseInt(document.getElementById('coinAdjust').value) || 0;
+      if(!confirm(`Apply ${val} coins to ${doc.id}?`)) return;
+      await db.runTransaction(async t => {
+        const uRef = db.collection('users').doc(doc.id); const uDoc = await t.get(uRef); const cur = uDoc.exists ? (uDoc.data().coins||0) : 0;
+        t.update(uRef, { coins: cur + val });
+      });
+      alert('Coins updated.');
+    });
+  }, 200);
+});
+
+/* ================== Tournament Chat (modal) ================== */
+let activeChatUnsub = null;
+function openChatModal(tournamentId, isAdmin){
+  // create modal DOM
+  const modal = document.createElement('div'); modal.className = 'chat-modal';
+  modal.innerHTML = `
+    <div class="chat-header">
+      <div><strong>Match Chat</strong> <div class="small" id="chatInfo" style="display:inline-block;margin-left:8px"></div></div>
+      <div><button id="closeChat" class="btn btn-muted">Close</button></div>
+    </div>
+    <div class="chat-body" id="chatBody">Loading chat...</div>
+    <div class="chat-footer" id="chatFooter"></div>
+  `;
+  document.body.appendChild(modal);
+  document.getElementById('closeChat').addEventListener('click', ()=> {
+    if(activeChatUnsub) activeChatUnsub();
+    modal.remove();
+  });
+
+  // show basic info (tournament name/date)
+  db.collection('tournaments').doc(tournamentId).get().then(doc => {
+    if(!doc.exists) return document.getElementById('chatInfo').textContent = ' (deleted)';
+    const d = doc.data();
+    document.getElementById('chatInfo').textContent = ` — ${d.name} • ${formatDate(d.dateTime)}`;
+  });
+
+  const chatBody = document.getElementById('chatBody');
+  const chatFooter = document.getElementById('chatFooter');
+
+  // If not admin, verify user joined
+  if(!isAdmin){
+    // check joined
+    db.collection('tournaments').doc(tournamentId).get().then(doc=>{
+      if(!doc.exists){ chatBody.innerHTML = '<div class="small">Tournament removed</div>'; return; }
+      const joined = doc.data().joinedUsers || [];
+      if(!joined.includes(currentUser.uid)) {
+        chatBody.innerHTML = '<div class="small">You are not joined in this match — chat available only for joined players.</div>';
+        return;
+      } else {
+        // show readonly chat
+        attachChatListener();
+      }
+    }).catch(e=>{ chatBody.innerHTML = '<div class="small">Error</div>'; console.error(e);});
+  } else {
+    // admin can view/send
+    attachChatListener();
+    // send UI
+    chatFooter.innerHTML = `<input id="adminMsg" class="input" placeholder="Type admin message..."><button id="sendAdminMsg" class="btn-primary">Send</button>`;
+    document.getElementById('sendAdminMsg').addEventListener('click', async ()=>{
+      const text = document.getElementById('adminMsg').value.trim();
+      if(!text) return;
+      await db.collection('tournaments').doc(tournamentId).collection('chat').add({ sender:'admin', message:text, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+      document.getElementById('adminMsg').value = '';
+    });
+  }
+
+  function attachChatListener(){
+    chatBody.innerHTML = '<div class="small">Loading messages...</div>';
+    if(activeChatUnsub) { activeChatUnsub(); activeChatUnsub = null; }
+    activeChatUnsub = db.collection('tournaments').doc(tournamentId).collection('chat').orderBy('timestamp','asc').onSnapshot(snap=>{
+      if(snap.empty){ chatBody.innerHTML = '<div class="small">No messages</div>'; return; }
+      let html = '';
+      snap.forEach(doc => {
+        const m = doc.data();
+        const cls = (m.sender === 'admin') ? 'chat-msg admin' : 'chat-msg';
+        const time = m.timestamp ? (m.timestamp.toDate().toLocaleString()) : '';
+        html += `<div class="${cls}"><div style="font-size:13px">${escapeHtml(m.message)}</div><div class="small" style="opacity:0.7;margin-top:6px">${escapeHtml(m.sender)} · ${escapeHtml(time)}</div></div>`;
+      });
+      chatBody.innerHTML = html;
+      chatBody.scrollTop = chatBody.scrollHeight;
+    }, err => { console.error(err); chatBody.innerHTML = '<div class="small">Chat load error</div>'; });
+  }
+}
+
+/* ========== Jivo integration helper ========== */
+function setJivoContactInfoIfLoaded(userDocData){
+  if(!currentUser) return;
+  const contact = {
+    name: (userDocData && (userDocData.username || userDocData.email)) || currentUser.email || currentUser.uid,
+    email: (userDocData && userDocData.email) || currentUser.email || '',
+    phone: (userDocData && userDocData.phone) || ''
+  };
+  contact.description = `UID: ${currentUser.uid} · Coins: ${(userDocData && userDocData.coins) || 0}`;
+  function doSet(){
+    try{
+      if(window.jivo_api && typeof window.jivo_api.setContactInfo === 'function') window.jivo_api.setContactInfo(contact);
+      if(window.jivo_api && typeof window.jivo_api.setUserToken === 'function') window.jivo_api.setUserToken(currentUser.uid);
+    }catch(e){ console.warn('Jivo API call error', e); }
+  }
+  if(window.jivo_api) doSet(); else {
+    const prev = window.jivo_onLoadCallback;
+    window.jivo_onLoadCallback = function(){ try{ if(typeof prev === 'function') prev(); }catch(e){} doSet(); };
+  }
+}
+
+/* ========== initial state ========== */
+show(document.getElementById('authCard'));
+hide(signupView);
+console.log('SN-SPORTS with per-tournament chat loaded. Use YYYY-MM-DDTHH:MM for date-time (e.g. 2025-08-12T20:30).');
+</script>
+</body>
+</html>
